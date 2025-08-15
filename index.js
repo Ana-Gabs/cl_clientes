@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { enviarCorreoRegistroCliente } = require('./utils/correoCliente');
 const bcrypt = require('bcrypt');
 
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -287,6 +288,26 @@ connectToMongo().then(() => {
   app.listen(PORT, () => {
     console.log(`Servidor de clientes corriendo en el puerto ${PORT}`);
   });
+});
+
+// GET /clientes/:id/muestra  -> { N, nRecomendada }
+app.get('/clientes/:id/muestra', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!ObjectId.isValid(id)) return res.status(400).json({ message: 'ID inválido' });
+
+    const db = getDb();
+    const cli = await db.collection('clientes').findOne({ _id: new ObjectId(id) });
+    if (!cli) return res.status(404).json({ message: 'Cliente no encontrado' });
+
+    const N = Number(cli.numEmplEmpresa || 0);
+    const n = N > 0 ? Math.ceil((N * 0.9604) / (0.0025 * (N - 1) + 0.9604)) : 0;
+
+    res.json({ N, nRecomendada: n });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ message: 'Error calculando muestra.' });
+  }
 });
 
 
